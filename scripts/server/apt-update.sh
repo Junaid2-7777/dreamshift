@@ -12,7 +12,6 @@
 # command) and APT_LISTS_DIR (default /var/lib/apt/lists).
 set -uo pipefail
 
-
 APT_GET="${APT_GET:-apt-get}"
 TRIES="${APT_UPDATE_TRIES:-4}"
 WAIT="${APT_UPDATE_WAIT:-30}"
@@ -21,7 +20,6 @@ LISTS="${APT_LISTS_DIR:-/var/lib/apt/lists}"
 MIRROR='Mirror sync in progress|unexpected size|Hash Sum mismatch|Failed to fetch|Some index files failed to download|Temporary failure resolving|Could not connect|Connection timed out|Connection failed'
 # apt's own lock held by unattended-upgrades: worth a retry only.
 LOCK='Could not get lock|Unable to acquire|unable to lock'
-
 
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
@@ -46,7 +44,6 @@ for ((i = 1; i <= TRIES; i++)); do
     sleep "$WAIT"
   fi
 done
-
 
 cat "$err" >&2
 if grep -qE "$MIRROR" "$err" && ! grep -qE "$LOCK" "$err" && compgen -G "$LISTS/*_Packages*" >/dev/null; then
