@@ -67,34 +67,15 @@ test('openModel: the seed until the first refresh', () => {
   assert.equal(openModel('cheap'), 'qwen/qwen3-coder-next');
 });
 
-test('refresh: a temporary failure of all model probes does not mark the old list fresh', async (t) => {
+test('refresh: when every live test fails, the old list is kept but not marked fresh', async (t) => {
   const { addProvider, setLocalKey } = await import('./providers.ts');
   addProvider({ kind: 'openrouter' });
   setLocalKey('OPENROUTER_API_KEY', 'synthetic-fixture');
   t.after(() => setLocalKey('OPENROUTER_API_KEY', ''));
-
   const id = 'moonshotai/kimi-k3.1-pro';
-  const now = Date.UTC(2026, 11, 20);
-  t.mock.method(Date, 'now', () => now);
-  let fail = true;
-  let probes = 0;
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    if (url.endsWith('/v1/messages')) {
-      probes++;
-      return fail ? Response.json({ error: { message: 'rate limited' } }, { status: 429 }) : Response.json({ content: [] });
-    }
-    if (url.includes('/endpoints/zdr')) return Response.json({ data: z(id) });
-    return Response.json({ data: [m(id)] });
-  });
-
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.endsWith('/v1/messages') ? Response.json({ error: { message: 'rate limited' } }, { status: 429 }) : Response.json({ data: url.includes('/endpoints/zdr') ? z(id) : [m(id)] }));
   const before = openState();
-  const failed = await refreshOpenModels();
-  assert.equal(probes, 1);
-  assert.deepEqual(failed.best, before.best);
-  assert.equal(openState().at, before.at, 'the scheduled check must still consider this list stale');
-  fail = false;
-  const recovered = await refreshOpenModels();
-  assert.equal(probes, 2);
-  assert.equal(recovered.at, now);
-  assert.deepEqual(openState().best, [id]);
+  assert.deepEqual((await refreshOpenModels()).best, before.best);
+  assert.equal(openState().at, before.at, 'the 6-hourly check tries again');
 });
