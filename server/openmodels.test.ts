@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.TASKDESK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'td-open-'));
+process.env.TASKDESK_SECRETS_DIR = path.join(process.env.TASKDESK_DATA, 'secrets');
 const { familyOf, nextTiers, openModel, openState, refreshOpenModels, SEED } = await import('./openmodels.ts');
 
 const m = (id: string, o: { open?: boolean; price?: number; created?: number } = {}) => ({
