@@ -12,6 +12,7 @@
 # command) and APT_LISTS_DIR (default /var/lib/apt/lists).
 set -uo pipefail
 
+
 APT_GET="${APT_GET:-apt-get}"
 TRIES="${APT_UPDATE_TRIES:-4}"
 WAIT="${APT_UPDATE_WAIT:-30}"
@@ -20,6 +21,7 @@ LISTS="${APT_LISTS_DIR:-/var/lib/apt/lists}"
 MIRROR='Mirror sync in progress|unexpected size|Hash Sum mismatch|Failed to fetch|Some index files failed to download|Temporary failure resolving|Could not connect|Connection timed out|Connection failed'
 # apt's own lock held by unattended-upgrades: worth a retry only.
 LOCK='Could not get lock|Unable to acquire|unable to lock'
+
 
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
@@ -33,7 +35,9 @@ for ((i = 1; i <= TRIES; i++)); do
     exit 0
   fi
   [ "$rc" = 0 ] && rc=100
-  if ! grep -qE "$MIRROR|$LOCK" "$err"; then
+  # A mirror or lock failure can appear beside an unrelated fatal repository error.
+  # Require every E: line to be retryable, not just one matching line.
+  if ! grep -qE "$MIRROR|$LOCK" "$err" || grep '^E:' "$err" | grep -vE "$MIRROR|$LOCK" >/dev/null; then
     cat "$err" >&2
     exit "$rc"
   fi
@@ -43,8 +47,9 @@ for ((i = 1; i <= TRIES; i++)); do
   fi
 done
 
+
 cat "$err" >&2
-if grep -qE "$MIRROR" "$err" && compgen -G "$LISTS/*_Packages*" >/dev/null; then
+if grep -qE "$MIRROR" "$err" && ! grep -qE "$LOCK" "$err" && compgen -G "$LISTS/*_Packages*" >/dev/null; then
   printf '  ! apt-get update still fails at a mirror: going on with the package lists from before (the next update fetches new ones)\n' >&2
   exit 0
 fi
