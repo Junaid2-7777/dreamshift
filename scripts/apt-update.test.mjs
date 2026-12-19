@@ -26,7 +26,8 @@ function run(outcomes, { lists = true, tries = 4 } = {}) {
 n=$(( $(cat "${dir}/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "${dir}/n"; echo "$*" >> "${dir}/args"
 IFS=, read -ra o <<< "${outcomes}"; what="\${o[$((n - 1))]:-\${o[\${#o[@]}-1]}}"
 case "$what" in
-  ok) exit 0 ;;  sync) cat "${dir}/sync.txt" >&2; exit 100 ;;
+  ok) exit 0 ;;
+  sync) cat "${dir}/sync.txt" >&2; exit 100 ;;
   sync-lock) cat "${dir}/sync.txt" >&2; echo "E: Could not get lock /var/lib/apt/lists/lock" >&2; exit 100 ;;
   mixed) cat "${dir}/sync.txt" >&2; echo "E: The repository https://example.com noble Release does not have a Release file." >&2; exit 100 ;;
   lock) echo "E: Could not get lock /var/lib/apt/lists/lock. It is held by process 42 (apt-get)" >&2; exit 100 ;;
