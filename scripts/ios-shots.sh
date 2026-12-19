@@ -475,10 +475,20 @@ process.once('SIGUSR2', async () => {
 JS
   server_args=(--import "$DATA/relink.mjs")
 fi
-env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_MODE=server TASKDESK_BOTS=on TASKDESK_DATA="$DATA" TASKDESK_PORT=5290 TASKDESK_MOBILE_PORT=$PORT \
+env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_MODE=server TASKDESK_BOTS=on TASKDESK_DATA="$DATA" TASKDESK_PORT=5290 TASKDESK_DRAIN_SECONDS=0 TASKDESK_MOBILE_PORT=$PORT \
   TASKDESK_MESH_CONTROL=https://mesh.example.com TASKDESK_MESH_NAME=td-shots \
   TASKDESK_ACCOUNT_USAGE=off TASKDESK_BROWSER_BIN="$CHROME" node ${server_args[@]+"${server_args[@]}"} "$ROOT/server/index.ts" > "$OUT/server.log" 2>&1 &
 server_pid=$!
+# Stop the test server when this run ends, also on a failure, and wait until its ports are free: the next run (the
+# workflow's German shots) starts the same server on 5290. A SIGTERM alone returns at once while the server drains.
+stop_server() {
+  kill "$server_pid" 2>/dev/null || true
+  for _ in $(seq 1 20); do kill -0 "$server_pid" 2>/dev/null || break; sleep 1; done
+  kill -9 "$server_pid" 2>/dev/null || true
+  wait "$server_pid" 2>/dev/null || true
+  for _ in $(seq 1 30); do lsof -nP -iTCP:5290 -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done
+}
+trap stop_server EXIT
 for _ in $(seq 1 60); do grep -q "Chrome .* up\|did not start" "$OUT/server.log" 2>/dev/null && break; sleep 1; done
 cat "$OUT/server.log"
 TOKEN="$(cat "$DATA/mobile-token")"
@@ -502,7 +512,6 @@ shot() { # name, wait seconds, launch args…
 # (Settings' profile card says "Add your name") or with an empty screen.
 shot _warmup 15; rm -f "$OUT/_warmup.png"
 if [ "${SHOTS_ONLY:-}" = chat-diff ]; then
-  trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
   BAR=1
   for mode in 0 1; do
     label=$([ "$mode" = 1 ] && echo lazy || echo stack)
@@ -520,7 +529,6 @@ if [ "${SHOTS_ONLY:-}" = chat-diff ]; then
   exit 0
 fi
 if [ "${SHOTS_ONLY:-}" = relink ]; then
-  trap 'kill "$server_pid" 2>/dev/null || true' EXIT
   shot relink-before 8 -demoSettings 1
   kill -USR2 "$server_pid"
   sleep 12
@@ -818,7 +826,19 @@ if [ "${SHOTS_ONLY:-}" = models ]; then model_shots; kill %1 2>/dev/null || true
 # SHOTS_ONLY=connect: Settings › Connectors with Connect a service (the in-app demo's catalog).
 if [ "${SHOTS_ONLY:-}" = connect ]; then
   shot 91-connect-service 12 -demoApp 1 -demoLogins 1
-  kill %1 2>/dev/null || true
+  # The catalog (ConnectorCatalogView.swift): Featured, search, filter chips and results; its outside sources behind
+  # Show N more; an entry's sheet with the key form (from the publisher), and one from an outside source.
+  shot 91b-connect-catalog 14 -demoApp 1 -demoLogins 1 -demoCatalog 1
+  shot 91c-connect-search 14 -demoApp 1 -demoLogins 1 -demoCatalogSearch e
+  shot 91d-connect-detail 14 -demoApp 1 -demoLogins 1 -demoCatalogEntry com.example.maps/maps
+  shot 91e-connect-detail-registry 14 -demoApp 1 -demoLogins 1 -demoCatalogSearch notes -demoCatalogEntry io.github.someone/notes
+  shot 91f-connect-team-form 14 -demoApp 1 -demoLogins 1 -demoCatalogEntry crm
+  # A Dreamshift for one person: the catalog under the per-person line; Connect answers the kit's sign-in command.
+  shot 91g-connect-single-user 14 -demoApp 1 -demoLogins 1 -demoSingleUser 1 -demoConnect notion
+  # Stop the server and wait until it is gone: the German shots start their own on the same port right after.
+  kill "$server_pid" 2>/dev/null || true
+  for _ in $(seq 1 30); do kill -0 "$server_pid" 2>/dev/null || break; sleep 1; done
+  kill -9 "$server_pid" 2>/dev/null || true
   exit 0
 fi
 # SHOTS_ONLY=lists: Settings lists with icon columns (in-app demo).

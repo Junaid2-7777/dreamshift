@@ -1,7 +1,7 @@
 // The setup checklist's rules: which items show where, how a state is decided, and what the setup agent gets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SETUP_ITEMS, applyAction, isDesktopAgent, isMailConnector, itemsFor, loginsState, openItems, phoneState, resolve, resolveOne, serverCuaState, type Stored } from './setupitems.ts';
+import { SETUP_ITEMS, applyAction, isDesktopAgent, isMailConnector, itemsFor, localAwakeState, localCuaState, loginsState, openItems, phoneState, resolve, resolveOne, serverCuaState, type Stored } from './setupitems.ts';
 
 const empty: Stored = { skipped: {}, done: {} };
 
@@ -224,6 +224,13 @@ test('setup session: own server first on a computer, GitHub only for software de
   assert.doesNotMatch(setupAgentPrompt({ platform: 'server', items: server.ask, name: 'Alice' }), /started on this computer only/);
 });
 
+test('computer use on this computer: a Windows PC or a Linux desktop needs no macOS switches', () => {
+  assert.deepEqual(localCuaState({ installed: true, connector: true, perms: null }), { ok: true, detail: 'Ready' });
+  assert.deepEqual(localCuaState({ installed: true, connector: false, perms: null }), { ok: false, detail: 'Connector not added (taskdesk add cua-driver)' });
+  assert.deepEqual(localCuaState({ installed: false, connector: true, perms: null }), { ok: false, detail: 'Cua Driver is not installed' });
+  assert.deepEqual(localCuaState({ installed: true, connector: true, perms: { accessibility: true, screenRecording: false } }), { ok: false, detail: 'Allow Screen Recording' }, 'a Mac still needs both');
+});
+
 test('computer use on a server: about the person\'s computer, back on the list after a yes in the tour', () => {
   const cua = itemsFor('server').find((i) => i.id === 'cua')!;
   assert.match(cua.title, /your computer/);
@@ -337,4 +344,10 @@ test('serverAwakeState: keep awake on a server is the person\'s computer\'s own'
   const item = itemsFor('server').find((i) => i.id === 'awake')!;
   assert.match(item.agent.how, /not this server/);
   assert.match(item.agent.how, /where: "mac"/);
+});
+
+test('keep awake on a local install is done only once this computer allows it (the setting alone is on by default)', () => {
+  assert.deepEqual(localAwakeState({ on: true, ready: true }), { ok: true, detail: 'On' });
+  assert.deepEqual(localAwakeState({ on: true, ready: false }), { ok: false, detail: 'Needs a one-time step on your computer' });
+  assert.deepEqual(localAwakeState({ on: false, ready: true }), { ok: false });
 });

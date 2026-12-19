@@ -852,7 +852,7 @@ private fun ComputerActions(vm: VaultModel, c: PwWeb.Computer, reload: () -> Uni
             }) {
                 if (busy == "share") {
                     Text(tr("Waiting for {host}…", "host" to c.shown), Modifier.busy(true))
-                } else Text(tr("Give phone {n} vaults", "n" to c.toShare))
+                } else Text(if (c.toShare == 1) tr("Give phone 1 vault") else tr("Give phone {n} vaults", "n" to c.toShare))
             }
         }
     }

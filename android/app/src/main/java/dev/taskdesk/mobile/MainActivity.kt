@@ -531,6 +531,7 @@ class MainActivity : ComponentActivity() {
                                 Api(pairing!!), loginReturn, offline, onBroken = { store.brokenLogins.value = it }, onOpenTask = { tid -> subpage.value = null; store.openNew(tid) },
                                 vault = if (pairing!!.isDemo) null else store.vault,
                                 onGithub = if (pairing!!.isDemo) null else ({ subpage.value = null; dev.taskdesk.mobile.ui.SettingsNav.page = "connector-github" }),
+                                server = macPage?.side == "server" || me?.multiplayer == true,
                             ) { subpage.value = null }
                             else if (sub == "keys") dev.taskdesk.mobile.ui.SecretsPage(
                                 { path, method, body -> Api(pairing!!).call(path, method, body) }, offline,
@@ -892,6 +893,7 @@ class MainActivity : ComponentActivity() {
             whoShown = personal.whoShown(Viewer.of(listMe).shared), smartOrder = personal.smartOrder, botsOn = botsOn,
             hidden = hiddenRows, updating = updating, refreshing = refreshing,
             onRefresh = store::pullRefresh, onRowAction = store::listAction, onPin = store::setPin, onSeen = store::markSeen,
+            onPriority = { t, on, minutes -> store.setPriority(t.id, on, minutes) },
             archiveMore = archiveMore,
             archiveLoading = counts == null && pairing?.isDemo == false,
             archiveTotal = if (pairing?.isDemo == true) archiveKey.size else counts?.total,
